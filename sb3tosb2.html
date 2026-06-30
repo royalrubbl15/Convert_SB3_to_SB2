@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SB3 → SB2 Converter</title>
+</head>
+<body>
+  <h1>SB3 → SB2 Converter (Prototype)</h1>
+
+  <input type="file" id="fileInput" accept=".sb3" />
+  <button id="convertBtn">Convert to SB2</button>
+  <p id="status"></p>
+
+  <!-- JSZip CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const convertBtn = document.getElementById('convertBtn');
+    const status = document.getElementById('status');
+
+    convertBtn.onclick = async () => {
+      const file = fileInput.files[0];
+      if (!file) {
+        status.textContent = 'Pick an .sb3 file first.';
+        return;
+      }
+
+      status.textContent = 'Reading .sb3...';
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const zip = await JSZip.loadAsync(arrayBuffer);
+
+        // Read project.json from SB3
+        const projectJsonText = await zip.file('project.json').async('string');
+        const projectJson = JSON.parse(projectJsonText);
+
+        // 🔧 TODO: REAL CONVERSION HERE
+        // Right now we just pass it through.
+        const convertedJson = convertProjectJsonToSb2(projectJson);
+        const convertedJsonText = JSON.stringify(convertedJson);
+
+        // Build new SB2 zip
+        const sb2Zip = new JSZip();
+        sb2Zip.file('project.json', convertedJsonText);
+
+        // Copy assets as‑is (costumes, sounds, etc.)
+        zip.forEach((relativePath, file) => {
+          if (relativePath !== 'project.json') {
+            sb2Zip.file(relativePath, file.async('uint8array'), { binary: true });
+          }
+        });
+
+        const sb2Blob = await sb2Zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(sb2Blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name.replace(/\.sb3$/i, '.sb2');
+        a.click();
+
+        status.textContent = 'Done! Downloaded .sb2 (structure may not be fully Scratch 2 compatible yet).';
+      } catch (err) {
+        console.error(err);
+        status.textContent = 'Error converting file: ' + err;
+      }
+    };
+
+    // Placeholder: you need to map SB3 → SB2 format here
+    function convertProjectJsonToSb2(sb3Json) {
+      // ⚠️ This is NOT a real conversion.
+      // Scratch 3 and Scratch 2 have different block formats/opcodes.
+      // You’d need to:
+      // 1. Loop through targets (sprites/stage)
+      // 2. Convert blocks/opcodes to Scratch 2 style
+      // 3. Adjust fields like variables, lists, broadcasts, etc.
+      // For now, we just return the original JSON.
+      return sb3Json;
+    }
+  </script>
+</body>
+</html>
